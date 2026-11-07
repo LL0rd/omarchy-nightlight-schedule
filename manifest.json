@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "ll0rd.nightlight-schedule",
+  "name": "Night Light Schedule",
+  "version": "1.0.0",
+  "author": "Dimitri Roschkowski",
+  "license": "MIT",
+  "description": "KDE-style night light for Omarchy: color temperature slider, custom times or sunset to sunrise, smooth transitions.",
+  "kinds": ["service", "bar-widget"],
+  "keepLoaded": true,
+  "entryPoints": {
+    "service": "Service.qml",
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Night Light Schedule",
+    "description": "Night light on/off, color temperature and schedule (custom times or sunset to sunrise).",
+    "category": "Display",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
