@@ -32,7 +32,7 @@ Item {
   property var appliedTemperature: null   // what we last set
   property var actualTemperature: null    // what hyprsunset reports
   property real lastApplyAt: 0
-  readonly property bool active: (actualTemperature !== null ? actualTemperature : (appliedTemperature || Model.DAY_TEMPERATURE)) < 6000
+  readonly property bool active: (actualTemperature !== null ? actualTemperature : (appliedTemperature || Model.DAY_TEMPERATURE)) < Model.DAY_TEMPERATURE
 
   property bool detectingLocation: false
   property var sunToday: config.location ? Model.sunTimes(Date.now(), config.location.latitude, config.location.longitude) : null
@@ -52,14 +52,33 @@ Item {
     saveConfig({ mode: mode })
     override = null
     // Turning the schedule off also ends a night it started.
-    if (mode === "off" && appliedTemperature !== null && appliedTemperature < 6000) apply(Model.DAY_TEMPERATURE)
+    if (mode === "off" && appliedTemperature !== null && appliedTemperature < Model.DAY_TEMPERATURE) apply(Model.DAY_TEMPERATURE)
     if (mode === "sun" && !config.location) detectLocation()
     evaluate()
   }
 
+  // The temperature slider is a direct control, like KDE's: moving it shows the
+  // new warmth right away and holds it until the schedule's next change (in
+  // Manual mode: until switched off). This makes it work even when the night
+  // light was switched on outside the plugin, where `override` is still null.
+  function holdTemperature(temp) {
+    var d = Model.desiredState(Date.now(), config)
+    return { temperature: temp, until: config.mode === "off" ? null : d.nextChange }
+  }
+
+  // Live feedback while dragging: apply without saving, and pin the value so
+  // the 20 s tick does not snap the screen back to the schedule mid-drag.
+  function previewTemperature(temp) {
+    var t = Model.normalizeConfig({ temperature: temp }).temperature
+    if (targetTemperature === t) return
+    override = holdTemperature(t)
+    apply(t)
+  }
+
+  // Release: keep the previewed temperature and persist it to the config.
   function setTemperature(temp) {
     var t = Model.normalizeConfig({ temperature: temp }).temperature
-    if (override && override.temperature < 6000) override = { temperature: t, until: override.until }
+    override = holdTemperature(t)
     saveConfig({ temperature: t })
   }
 
@@ -69,7 +88,7 @@ Item {
     var temp = on ? config.temperature : Model.DAY_TEMPERATURE
     var d = Model.desiredState(Date.now(), config)
     // Switching to what the schedule wants anyway just resumes the schedule.
-    if (config.mode !== "off" && (d.temperature < 6000) === on) override = null
+    if (config.mode !== "off" && (d.temperature < Model.DAY_TEMPERATURE) === on) override = null
     else override = { temperature: temp, until: config.mode === "off" ? null : d.nextChange }
     log("manual " + (on ? "on" : "off") + (override && override.until ? " until " + new Date(override.until).toISOString() : ""))
     evaluate()
@@ -101,7 +120,7 @@ Item {
     }
     // Schedule off and no manual choice: leave the screen to whoever else drives it.
     if (config.mode === "off" && !override) return
-    if (appliedTemperature !== targetTemperature || actualTemperature === null && targetTemperature < 6000)
+    if (appliedTemperature !== targetTemperature || actualTemperature === null && targetTemperature < Model.DAY_TEMPERATURE)
       apply(targetTemperature)
   }
 
@@ -127,9 +146,9 @@ Item {
     actualTemperature = temp
     if (applyProcess.running || Date.now() - lastApplyAt < 5000) return
     if (temp === null || appliedTemperature === null) return
-    if ((temp < 6000) !== (appliedTemperature < 6000)) {
+    if ((temp < Model.DAY_TEMPERATURE) !== (appliedTemperature < Model.DAY_TEMPERATURE)) {
       var d = Model.desiredState(Date.now(), config)
-      override = { temperature: temp < 6000 ? temp : Model.DAY_TEMPERATURE, until: config.mode === "off" ? null : d.nextChange }
+      override = { temperature: temp < Model.DAY_TEMPERATURE ? temp : Model.DAY_TEMPERATURE, until: config.mode === "off" ? null : d.nextChange }
       appliedTemperature = override.temperature
       log("external change to " + temp + " K, holding until next schedule change")
     }
@@ -164,6 +183,9 @@ Item {
     id: configFile
     path: root.configPath
     watchChanges: true
+    // Without atomic writes the watcher can read the file mid-write, fail to
+    // parse it, and quietly reset the config (and the slider) to defaults.
+    atomicWrites: true
     printErrors: false
     onFileChanged: reload()
     onLoaded: {

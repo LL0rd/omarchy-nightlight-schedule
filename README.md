@@ -8,7 +8,7 @@
 
 ## Features
 
-- **Color temperature slider** from 2500 K (warm) to 6000 K.
+- **Color temperature slider** from 2500 K (warm) to 6000 K. Dragging previews the change live, and the chosen warmth holds like a manual switch until the next scheduled change.
 - **Schedule**:
   - **Manual**: switch it on and off yourself.
   - **Custom times**, e.g. 20:00 to 07:00, adjustable in 15 minute steps.
