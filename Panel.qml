@@ -179,20 +179,24 @@ Panel {
               anchors.right: parent.right
               anchors.verticalCenter: parent.verticalCenter
               opacity: 1
-              text: root.kelvin(Math.round(tempSlider.liveValue / 100) * 100)
+              text: root.kelvin(Math.round(tempSlider.liveValue) * 100)
             }
           }
 
+          // The slider steps in 100 K positions: index 25 = 2500 K, 60 = 6000 K.
+          // PanelSlider snaps an `integer` value to whole numbers, so mapping
+          // Kelvin to an index gives exact 100 K steps while dragging.
           PanelSlider {
             id: tempSlider
             bar: root.bar
             width: parent.width
-            minimum: Model.MIN_TEMPERATURE
-            maximum: Model.MAX_TEMPERATURE
-            step: 100
+            minimum: Model.MIN_TEMPERATURE / 100
+            maximum: Model.MAX_TEMPERATURE / 100
+            step: 1
             integer: true
-            value: root.cfg.temperature
-            onReleased: function(v) { if (root.service) root.service.setTemperature(v) }
+            value: root.cfg.temperature / 100
+            onMoved: function(v) { if (root.service) root.service.previewTemperature(v * 100) }
+            onReleased: function(v) { if (root.service) root.service.setTemperature(v * 100) }
           }
 
           Item {
